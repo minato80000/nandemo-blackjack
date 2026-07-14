@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>なんでもブラックジャック</title>
+<style>
+  :root {
+    --bg: #0f3d2e;
+    --bg2: #0a2a20;
+    --felt: #14603f;
+    --card-bg: #fdfdf7;
+    --card-edge: #d8d4c0;
+    --accent: #ffd24a;
+    --accent-d: #e0a400;
+    --danger: #e5533c;
+    --win: #4ad991;
+    --text: #f4f1e6;
+    --muted: #a9c4b6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: radial-gradient(circle at 50% 0%, var(--felt), var(--bg) 55%, var(--bg2));
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; background: rgba(0,0,0,0.25);
+    border-bottom: 1px solid rgba(255,255,255,0.08); flex-wrap: wrap;
+  }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: 1px; }
+  header h1 .chip { color: var(--accent); }
+  nav { display: flex; gap: 6px; margin-left: auto; }
+  nav button {
+    background: rgba(255,255,255,0.08); color: var(--text); border: none;
+    padding: 9px 16px; border-radius: 999px; cursor: pointer; font-size: 14px; transition: background .15s;
+  }
+  nav button:hover { background: rgba(255,255,255,0.16); }
+  nav button.active { background: var(--accent); color: #241a00; font-weight: 700; }
+
+  main { max-width: 960px; margin: 0 auto; padding: 20px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .zone {
+    background: rgba(0,0,0,0.18); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 16px; padding: 16px; margin-bottom: 16px;
+  }
+  .zone-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .zone-head h2 { font-size: 15px; margin: 0; color: var(--muted); font-weight: 600; letter-spacing: 1px; }
+
+  /* ---- Setup bar ---- */
+  .setup-bar { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+  .setup-bar .fld { display: flex; flex-direction: column; gap: 5px; }
+  .setup-bar label { font-size: 12px; color: var(--muted); }
+  .setup-bar select {
+    background: rgba(255,255,255,0.08); color: var(--text);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 9px 12px; font-size: 15px;
+  }
+  .setup-bar .target-badge { font-size: 13px; color: var(--muted); }
+  .setup-bar .target-badge b { color: var(--accent); font-size: 18px; }
+
+  /* ---- Players ---- */
+  .players { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .player-panel {
+    flex: 1 1 180px; background: rgba(0,0,0,0.2); border: 2px solid transparent;
+    border-radius: 14px; padding: 12px; transition: border-color .2s, box-shadow .2s;
+  }
+  .player-panel.active { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,210,74,0.15); }
+  .player-panel.bust { opacity: .55; }
+  .player-panel.winner { border-color: var(--win); box-shadow: 0 0 0 3px rgba(74,217,145,0.2); }
+  .pp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .pp-name { font-weight: 700; font-size: 15px; }
+  .pp-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+  .pp-badge.turn { background: var(--accent); color: #241a00; }
+  .pp-badge.stood { background: rgba(255,255,255,0.15); color: var(--muted); }
+  .pp-badge.bust { background: rgba(229,83,60,0.25); color: var(--danger); }
+  .pp-total { font-size: 30px; font-weight: 800; }
+  .pp-total small { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; min-height: 22px; }
+  .chip2 { background: rgba(255,255,255,0.08); font-size: 12px; padding: 3px 8px; border-radius: 8px; }
+  .chip2 b { color: var(--accent); }
+
+  /* ---- Board ---- */
+  .board { display: flex; flex-wrap: wrap; gap: 10px; min-height: 128px; }
+  .card { width: 88px; height: 122px; perspective: 700px; flex: 0 0 auto; }
+  .card-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.8,.3,1); }
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+  .card-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 10px; display: flex; box-shadow: 0 6px 14px rgba(0,0,0,0.35); }
+  .name-face {
+    background: var(--card-bg); border: 1px solid var(--card-edge); color: #1c1c1c;
+    align-items: center; justify-content: center; text-align: center; padding: 8px 6px;
+    font-size: 13px; font-weight: 700; line-height: 1.25; word-break: break-word;
+  }
+  .num-face {
+    background: linear-gradient(160deg, #fff7db, #ffe9a8); border: 1px solid var(--accent-d);
+    color: var(--accent-d); transform: rotateY(180deg);
+    align-items: center; justify-content: center; font-size: 30px; font-weight: 800;
+  }
+  .card.pickable { cursor: pointer; }
+  .card.pickable:hover .card-inner { transform: translateY(-6px); box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+  .card.pickable:hover.flipped .card-inner { transform: translateY(-6px) rotateY(180deg); }
+  .card.locked { pointer-events: none; }
+  @keyframes dealin { from { transform: translateY(-16px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card.dealing { animation: dealin .28s ease; }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .btn { border: none; border-radius: 10px; padding: 13px 22px; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform .08s, filter .15s; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-stand { background: rgba(255,255,255,0.14); color: var(--text); }
+  .btn-start { background: var(--win); color: #073b23; }
+  .btn:hover:not(:disabled) { filter: brightness(1.06); }
+
+  .status { text-align: center; padding: 10px; font-size: 15px; min-height: 22px; color: var(--muted); }
+  .result-banner { text-align: center; font-size: 24px; font-weight: 900; padding: 14px; border-radius: 14px; margin-bottom: 16px; display: none; }
+  .result-banner.show { display: block; animation: dealin .3s ease; }
+  .result-banner.win { background: rgba(74,217,145,0.18); color: var(--win); border: 1px solid var(--win); }
+  .result-banner.none { background: rgba(229,83,60,0.16); color: var(--danger); border: 1px solid var(--danger); }
+
+  /* ---- Deck editor ---- */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  th { color: var(--muted); font-size: 13px; font-weight: 600; }
+  td input { width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: var(--text); padding: 8px; border-radius: 8px; font-size: 14px; }
+  td.num { width: 110px; }
+  td.act { width: 44px; text-align: center; }
+  .icon-btn { background: rgba(229,83,60,0.15); color: var(--danger); border: none; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .icon-btn:hover { background: rgba(229,83,60,0.3); }
+  .row-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .btn-sm { padding: 9px 16px; font-size: 14px; border-radius: 9px; border: none; cursor: pointer; font-weight: 600; }
+  .btn-add { background: rgba(255,255,255,0.14); color: var(--text); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid rgba(255,255,255,0.2); }
+  textarea { width: 100%; min-height: 150px; margin-top: 10px; background: rgba(0,0,0,0.3); color: var(--text); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 12px; font-family: monospace; font-size: 13px; }
+
+  /* ---- Settings ---- */
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 14px; margin-bottom: 6px; }
+  .field .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .field input[type=number] { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: var(--text); padding: 10px; border-radius: 8px; font-size: 15px; width: 140px; }
+  .note { font-size: 13px; color: var(--muted); }
+  .save-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--win); color: #073b23; padding: 10px 20px; border-radius: 999px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .save-toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="chip">🃏</span> なんでもブラックジャック</h1>
+  <nav>
+    <button data-tab="play" class="active">プレイ</button>
+    <button data-tab="deck">デッキ編集</button>
+    <button data-tab="settings">設定</button>
+  </nav>
+</header>
+
+<main>
+  <!-- PLAY -->
+  <section id="play" class="view active">
+    <div id="resultBanner" class="result-banner"></div>
+
+    <div class="zone">
+      <div class="setup-bar">
+        <div class="fld">
+          <label for="playerCount">人数</label>
+          <select id="playerCount">
+            <option value="2">2人</option>
+            <option value="3">3人</option>
+            <option value="4">4人</option>
+          </select>
+        </div>
+        <span class="target-badge">目標値 <b id="targetBadge">100</b>（超えないように近づける）</span>
+        <button class="btn btn-start" id="btnStart" style="margin-left:auto;">ゲーム開始</button>
+      </div>
+    </div>
+
+    <div class="players" id="players"></div>
+
+    <div class="zone">
+      <div class="zone-head">
+        <h2>盤面（名前を見て1枚選ぶ）</h2>
+        <span class="note" id="boardNote"></span>
+      </div>
+      <div class="board" id="board"></div>
+    </div>
+
+    <div class="status" id="status">人数を選んで「ゲーム開始」を押してね</div>
+    <div class="controls">
+      <button class="btn btn-stand" id="btnStand" disabled>スタンド（打ち止め）</button>
+    </div>
+  </section>
+
+  <!-- DECK -->
+  <section id="deck" class="view">
+    <div class="zone">
+      <div class="zone-head">
+        <h2>デッキ（名前と数字のペア）</h2>
+        <span class="note" id="deckCount"></span>
+      </div>
+      <table>
+        <thead><tr><th>名前</th><th class="num">数字</th><th class="act"></th></tr></thead>
+        <tbody id="deckBody"></tbody>
+      </table>
+      <div class="row-actions">
+        <button class="btn-sm btn-add" id="btnAddRow">＋ 行を追加</button>
+        <button class="btn-sm btn-ghost" id="btnResetDeck">サンプルに戻す</button>
+        <button class="btn-sm btn-ghost" id="btnToggleJson">JSONで編集</button>
+      </div>
+      <div id="jsonWrap" style="display:none;">
+        <textarea id="jsonArea" spellcheck="false"></textarea>
+        <div class="row-actions">
+          <button class="btn-sm btn-add" id="btnApplyJson">JSONを反映</button>
+          <span class="note" id="jsonMsg"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="view">
+    <div class="zone">
+      <div class="field">
+        <label for="setTarget">目標値</label>
+        <input type="number" id="setTarget" min="1" max="9999">
+        <div class="hint">合計をこの数字に近づけます（超えるとバースト）。デッキの数字の大きさに合わせて設定してください（年齢デッキなら 100 前後、1〜11 の小さいデッキなら 21 など）。</div>
+      </div>
+      <div class="field">
+        <label for="setPlayers">デフォルトの人数</label>
+        <input type="number" id="setPlayers" min="2" max="4">
+        <div class="hint">プレイ画面でも毎回変更できます。</div>
+      </div>
+      <button class="btn-sm btn-add" id="btnSaveSettings">設定を保存</button>
+    </div>
+  </section>
+</main>
+
+<div class="save-toast" id="toast">保存しました</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const SAMPLE_DECK = [
+    { name: "アルベルト・アインシュタイン", value: 76 },
+    { name: "レオナルド・ダ・ヴィンチ", value: 67 },
+    { name: "モーツァルト", value: 35 },
+    { name: "手塚治虫", value: 60 },
+    { name: "宮沢賢治", value: 37 },
+    { name: "夏目漱石", value: 49 },
+    { name: "ナポレオン", value: 51 },
+    { name: "クレオパトラ", value: 39 },
+    { name: "坂本龍馬", value: 33 },
+    { name: "紫式部", value: 45 },
+    { name: "エジソン", value: 84 },
+    { name: "ゴッホ", value: 37 },
+    { name: "ベートーヴェン", value: 56 },
+    { name: "織田信長", value: 47 },
+    { name: "マリー・キュリー", value: 66 },
+    { name: "チャップリン", value: 88 },
+  ];
+  const DEFAULT_SETTINGS = { target: 100, players: 2 };
+  const LS_DECK = "nbj.deck", LS_SET = "nbj.settings";
+
+  const load = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch { return fb; } };
+  const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+  let deck = load(LS_DECK, null) || SAMPLE_DECK.map(c => ({ ...c }));
+  let settings = Object.assign({}, DEFAULT_SETTINGS, load(LS_SET, {}));
+
+  const $ = id => document.getElementById(id);
+  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1400); };
+
+  /* ---------- Tabs ---------- */
+  document.querySelectorAll("nav button").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      b.classList.add("active");
+      $(b.dataset.tab).classList.add("active");
+      if (b.dataset.tab === "deck") renderDeckEditor();
+      if (b.dataset.tab === "settings") renderSettings();
+      if (b.dataset.tab === "play") syncSetupBar();
+    });
+  });
+
+  /* ---------- Game state ---------- */
+  let players = [], board = [], current = 0, phase = "idle", revealing = false, revealTimer = null;
+
+  const validDeck = () => deck.filter(c => c && String(c.name).trim() !== "" && Number.isFinite(Number(c.value)));
+  const total = p => p.hand.reduce((s, c) => s + Number(c.value), 0);
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  function startGame() {
+    const vd = validDeck();
+    const n = Number($("playerCount").value);
+    if (vd.length < n) {
+      setStatus(`カードが足りません（${n}人なら最低${n}枚必要）。「デッキ編集」で追加してね。`);
+      return;
+    }
+    if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+    board = shuffle(vd).map((c, i) => ({ id: i, name: c.name, value: Number(c.value) }));
+    players = Array.from({ length: n }, (_, i) => ({ name: "プレイヤー" + (i + 1), hand: [], status: "playing" }));
+    current = 0; phase = "playing"; revealing = false;
+    $("resultBanner").className = "result-banner";
+    render();
+    setStatus(`${players[0].name}の番です。名前を見て1枚選ぶか、スタンド。`);
+  }
+
+  function pickCard(id) {
+    if (phase !== "playing" || revealing) return;
+    const idx = board.findIndex(c => c.id === id);
+    if (idx < 0) return;
+    revealing = true;
+    render(id); // flip the picked card in place to reveal its number
+    revealTimer = setTimeout(() => {
+      revealTimer = null;
+      const card = board.splice(idx, 1)[0];
+      const p = players[current];
+      p.hand.push(card);
+      if (total(p) > settings.target) p.status = "bust";
+      revealing = false;
+      advanceTurn(card);
+    }, 750);
+  }
+
+  function standCurrent() {
+    if (phase !== "playing" || revealing) return;
+    players[current].status = "stood";
+    advanceTurn(null);
+  }
+
+  function advanceTurn(justPicked) {
+    // If the board is empty, everyone still playing is forced to stand.
+    if (board.length === 0) players.forEach(p => { if (p.status === "playing") p.status = "stood"; });
+
+    if (!players.some(p => p.status === "playing")) { render(); endGame(); return; }
+
+    let next = current;
+    for (let i = 0; i < players.length; i++) {
+      next = (next + 1) % players.length;
+      if (players[next].status === "playing") break;
+    }
+    current = next;
+    render();
+    const p = players[current];
+    let msg = "";
+    if (justPicked) msg = `${justPicked.name} は ${justPicked.value}！ → `;
+    setStatus(msg + `${p.name}の番（現在 ${total(p)}）。1枚選ぶか、スタンド。`);
+  }
+
+  function endGame() {
+    phase = "done";
+    const alive = players.filter(p => p.status !== "bust");
+    let winners = [];
+    if (alive.length) {
+      const best = Math.max(...alive.map(total));
+      winners = alive.filter(p => total(p) === best);
+    }
+    players.forEach(p => p.isWinner = winners.includes(p));
+    render();
+    const b = $("resultBanner");
+    if (!winners.length) {
+      b.textContent = "全員バースト！ 勝者なし 💥";
+      b.className = "result-banner show none";
+    } else if (winners.length === 1) {
+      b.textContent = `🎉 ${winners[0].name} の勝ち！（${total(winners[0])} / ${settings.target}）`;
+      b.className = "result-banner show win";
+    } else {
+      b.textContent = `引き分け：${winners.map(w => w.name).join("・")}（${total(winners[0])}）`;
+      b.className = "result-banner show win";
+    }
+    setStatus("「ゲーム開始」でもう一度。");
+    render();
+  }
+
+  /* ---------- Rendering ---------- */
+  function makeCardEl(card, revealNumber, extraClass) {
+    const el = document.createElement("div");
+    el.className = "card dealing" + (revealNumber ? " flipped" : "") + (extraClass ? " " + extraClass : "");
+    el.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face name-face">${escapeHtml(card.name)}</div>
+        <div class="card-face num-face">${card.value}</div>
+      </div>`;
+    return el;
+  }
+
+  function render(revealId) {
+    // Players
+    const pc = $("players"); pc.innerHTML = "";
+    players.forEach((p, i) => {
+      const panel = document.createElement("div");
+      let cls = "player-panel";
+      if (phase === "playing" && i === current) cls += " active";
+      if (p.status === "bust") cls += " bust";
+      if (p.isWinner) cls += " winner";
+      panel.className = cls;
+      let badge = "";
+      if (phase === "playing" && i === current) badge = `<span class="pp-badge turn">あなたの番</span>`;
+      else if (p.status === "stood") badge = `<span class="pp-badge stood">スタンド</span>`;
+      else if (p.status === "bust") badge = `<span class="pp-badge bust">バースト</span>`;
+      panel.innerHTML = `
+        <div class="pp-head"><span class="pp-name">${escapeHtml(p.name)}</span>${badge}</div>
+        <div class="pp-total">${total(p)} <small>/ ${settings.target}</small></div>
+        <div class="chips">${p.hand.map(c => `<span class="chip2">${escapeHtml(c.name)} <b>${c.value}</b></span>`).join("")}</div>`;
+      pc.appendChild(panel);
+    });
+
+    // Board
+    const bd = $("board"); bd.innerHTML = "";
+    const canPick = phase === "playing" && !revealing;
+    board.forEach(card => {
+      const isRevealing = revealId != null && card.id === revealId;
+      const el = makeCardEl(card, isRevealing, (canPick && !isRevealing) ? "pickable" : "locked");
+      if (canPick && !isRevealing) el.addEventListener("click", () => pickCard(card.id));
+      bd.appendChild(el);
+    });
+    $("boardNote").textContent = phase === "playing" ? `残り ${board.length} 枚` : "";
+
+    // Controls
+    $("btnStand").disabled = !(phase === "playing" && !revealing);
+    $("btnStart").textContent = phase === "idle" ? "ゲーム開始" : "もう一度";
+    $("targetBadge").textContent = settings.target;
+  }
+  const setStatus = m => $("status").textContent = m;
+
+  $("btnStand").addEventListener("click", standCurrent);
+  $("btnStart").addEventListener("click", startGame);
+
+  function syncSetupBar() {
+    $("targetBadge").textContent = settings.target;
+    if (phase === "idle") $("playerCount").value = String(settings.players);
+  }
+
+  /* ---------- Deck editor ---------- */
+  let jsonOpen = false;
+  function renderDeckEditor() {
+    const body = $("deckBody"); body.innerHTML = "";
+    deck.forEach((c, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input data-i="${i}" data-f="name" value="${escapeHtml(c.name ?? "")}" placeholder="名前"></td>
+        <td class="num"><input data-i="${i}" data-f="value" type="number" value="${c.value ?? ""}" placeholder="数字"></td>
+        <td class="act"><button class="icon-btn" data-del="${i}">✕</button></td>`;
+      body.appendChild(tr);
+    });
+    body.querySelectorAll("input").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const i = +inp.dataset.i, f = inp.dataset.f;
+        deck[i][f] = f === "value" ? (inp.value === "" ? "" : Number(inp.value)) : inp.value;
+        persistDeck();
+      });
+    });
+    body.querySelectorAll("[data-del]").forEach(btn => {
+      btn.addEventListener("click", () => { deck.splice(+btn.dataset.del, 1); persistDeck(); renderDeckEditor(); });
+    });
+    $("deckCount").textContent = `${validDeck().length} 枚（有効）`;
+  }
+  function persistDeck() { save(LS_DECK, deck); $("deckCount").textContent = `${validDeck().length} 枚（有効）`; }
+  $("btnAddRow").addEventListener("click", () => { deck.push({ name: "", value: "" }); persistDeck(); renderDeckEditor(); });
+  $("btnResetDeck").addEventListener("click", () => {
+    if (confirm("サンプルデッキに戻します。今の内容は消えます。よろしいですか？")) {
+      deck = SAMPLE_DECK.map(c => ({ ...c })); persistDeck(); renderDeckEditor(); toast("サンプルに戻しました");
+    }
+  });
+  $("btnToggleJson").addEventListener("click", () => {
+    jsonOpen = !jsonOpen;
+    $("jsonWrap").style.display = jsonOpen ? "" : "none";
+    if (jsonOpen) $("jsonArea").value = JSON.stringify(deck, null, 2);
+  });
+  $("btnApplyJson").addEventListener("click", () => {
+    try {
+      const parsed = JSON.parse($("jsonArea").value);
+      if (!Array.isArray(parsed)) throw new Error("配列ではありません");
+      deck = parsed.map(c => ({ name: String(c.name ?? ""), value: c.value === "" ? "" : Number(c.value) }));
+      persistDeck(); renderDeckEditor();
+      $("jsonMsg").textContent = "反映しました ✓"; toast("JSONを反映しました");
+    } catch (e) { $("jsonMsg").textContent = "エラー: " + e.message; }
+  });
+
+  /* ---------- Settings ---------- */
+  function renderSettings() {
+    $("setTarget").value = settings.target;
+    $("setPlayers").value = settings.players;
+  }
+  $("btnSaveSettings").addEventListener("click", () => {
+    settings.target = Math.max(1, Number($("setTarget").value) || 100);
+    settings.players = Math.min(4, Math.max(2, Number($("setPlayers").value) || 2));
+    save(LS_SET, settings);
+    syncSetupBar();
+    toast("設定を保存しました");
+  });
+
+  /* ---------- Init ---------- */
+  syncSetupBar();
+  render();
+})();
+</script>
+</body>
+</html>
